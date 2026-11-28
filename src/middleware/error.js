@@ -1,5 +1,6 @@
 const multer = require('multer')
 const env = require('../config/env')
+const ApiError = require('../utils/ApiError')
 
 exports.notFound = (req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` })
@@ -29,7 +30,7 @@ exports.errorHandler = (err, _req, res, _next) => {
 
   res.status(status).json({
     success: false,
-    message: status >= 500 && env.nodeEnv === 'production' ? 'Internal server error' : message,
+    message: status >= 500 && env.nodeEnv === 'production' && !(err instanceof ApiError) ? 'Internal server error' : message,
     ...(details && { details }),
     ...(env.nodeEnv !== 'production' && status >= 500 && { stack: err.stack }),
   })
