@@ -8,6 +8,8 @@ const env = {
   jwtSecret: process.env.JWT_SECRET || 'change-me-in-production',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  vendorApiBaseUrl: process.env.VENDOR_API_BASE_URL || '',
+  vendorApiKey: process.env.VENDOR_API_KEY || '',
   admin: {
     name: process.env.ADMIN_NAME || 'Admin',
     email: process.env.ADMIN_EMAIL || 'admin@omnyx.com',

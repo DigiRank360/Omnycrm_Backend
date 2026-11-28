@@ -2,9 +2,11 @@ process.env.NODE_ENV = 'test'
 const assert = require('node:assert/strict')
 const { MongoMemoryReplSet } = require('mongodb-memory-server')
 const mongoose = require('mongoose')
+const axios = require('axios')
 const connectDB = require('../src/config/db')
 const app = require('../src/app')
 const User = require('../src/models/User')
+const env = require('../src/config/env')
 const { QC_CHECKLIST } = require('../src/utils/constants')
 
 async function main() {
@@ -46,6 +48,39 @@ async function main() {
     await request('POST', '/vendors', { name: 'Denied' }, 403, qc)
     await request('GET', '/items', null, 403, qc)
     await request('GET', '/units?status=Sold', null, 403, qc)
+    const originalAxiosGet = axios.get
+    env.vendorApiBaseUrl = 'https://vendor.example.test/api'
+    env.vendorApiKey = 'test-vendor-key'
+    let vendorApiCalls = 0
+    axios.get = async (url, options) => {
+      vendorApiCalls += 1
+      assert.equal(url, 'https://vendor.example.test/api/integration/vendors')
+      assert.equal(options.headers['x-api-key'], 'test-vendor-key')
+      return { data: { success: true, data: [{
+        _id: 'remote-vendor-1',
+        companyName: 'External Vendor',
+        contactName: 'Vendor Contact',
+        mobile: '9876543210',
+        email: 'vendor@example.test',
+        businessType: 'Distributor',
+        accountNumber: 'must-not-be-synced',
+      }] } }
+    }
+    try {
+      await request('POST', '/vendors/sync', {}, 403, qc)
+      assert.equal(vendorApiCalls, 0, 'non-admin users cannot trigger vendor sync')
+      const firstSync = await request('POST', '/vendors/sync', {}, 200)
+      const secondSync = await request('POST', '/vendors/sync', {}, 200)
+      assert.equal(firstSync.synced, 1)
+      assert.equal(secondSync.synced, 1)
+      assert.equal(firstSync.data[0]._id, secondSync.data[0]._id, 'sync updates the same vendor')
+      assert.equal(firstSync.data[0].name, 'External Vendor')
+      assert.equal(firstSync.data[0].contact, 'Vendor Contact | 9876543210 | vendor@example.test')
+      assert.equal(firstSync.data[0].accountNumber, undefined, 'sensitive vendor fields are not imported')
+      assert.equal(vendorApiCalls, 2)
+    } finally {
+      axios.get = originalAxiosGet
+    }
     const order = (await request('POST', '/orders', {
       vendor: vendor._id, lines: [{ item: item._id, quantity: 3, purchasePrice: 100 }, { item: accessory._id, quantity: 2, purchasePrice: 10 }],
     }, 201)).order

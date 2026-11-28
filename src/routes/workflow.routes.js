@@ -7,6 +7,7 @@ const { validate } = require('../middleware/validate')
 const ApiError = require('../utils/ApiError')
 const Counter = require('../models/Counter')
 const { Item, Vendor, Order, Receipt, Unit, Invoice } = require('../models/Workflow')
+const { syncVendors } = require('../services/vendor.service')
 const { ROLES, QC_CHECKLIST } = require('../utils/constants')
 const { submitQcSchema } = require('../validators/qc.validator')
 
@@ -37,6 +38,10 @@ router.use(protect)
 
 router.get('/items', authorize(ROLES.ADMIN), async (_req, res) => res.json({ success: true, data: await Item.find().sort({ name: 1 }) }))
 router.get('/vendors', authorize(ROLES.ADMIN), async (_req, res) => res.json({ success: true, data: await Vendor.find().sort({ name: 1 }) }))
+router.post('/vendors/sync', authorize(ROLES.ADMIN), async (_req, res) => {
+  const data = await syncVendors()
+  res.json({ success: true, synced: data.length, data })
+})
 router.get('/orders', authorize(ROLES.ADMIN), async (_req, res) => res.json({ success: true, data: await Order.find().populate('vendor').populate('lines.item').sort({ createdAt: -1 }) }))
 router.get('/receipts', authorize(ROLES.ADMIN), async (_req, res) => res.json({ success: true, data: await Receipt.find().populate('vendor item order').sort({ createdAt: -1 }) }))
 router.get('/units', async (req, res) => {

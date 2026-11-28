@@ -16,6 +16,7 @@ const itemSchema = new Schema({
 }, { timestamps: true })
 
 const vendorSchema = new Schema({
+  externalId: { type: String, trim: true, unique: true, sparse: true, select: false },
   name: { type: String, required: true, trim: true },
   contact: { type: String, trim: true },
   paymentTerms: { type: String, trim: true },
